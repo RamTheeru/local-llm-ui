@@ -19,7 +19,7 @@ export class ApiConfigService {
 
   private readBaseUrl(): string {
     const saved = localStorage.getItem(this.storageKey);
-    return (saved || environment.apiBaseUrl).replace(/\/$/, '');
+    return (saved ?? environment.apiBaseUrl).replace(/\/$/, '');
   }
 
   setBaseUrl(value: string): void {

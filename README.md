@@ -17,13 +17,22 @@ The documented schemas are supported through typed request interfaces and tolera
 
 ## Configuration
 
-Set the service origin in exactly one source:
+During development, the default API base URL is empty, so requests go to the
+current origin. `proxy.conf.json` forwards `/api/**` to
+`https://www.summonagent.in`; change its `target` to use another backend and
+restart the development server. This avoids browser CORS restrictions when
+using `ng serve`, provided the server environment can reach the backend.
 
-- `src/environments/environment.ts`
-- `src/environments/environment.development.ts`
-- `src/environments/environment.production.ts`
+The Settings page can persist a runtime base URL override in local storage.
+A saved absolute URL bypasses the development proxy and requires the backend
+to allow the frontend origin via CORS. Clear the Settings URL and save it to
+restore the development default (or remove `local-llm-api-base-url` from
+local storage).
 
-The default origin is `https://www.summonagent.in`. The Settings page can persist a runtime override in local storage.
+Production builds use the base URL in `src/environments/environment.production.ts`.
+The development proxy does not run in production: configure CORS on the API
+for the deployed frontend origin, or deploy a same-origin reverse proxy and
+configure the production base URL accordingly.
 
 ## Run
 
@@ -33,6 +42,10 @@ npm start
 ```
 
 Open `http://localhost:4200`.
+
+The `hosted-git-info` dependency is pinned to `lru-cache` 11.2.6 via an
+npm override to avoid a WebContainer module-loading error in StackBlitz.
+Other dependencies can continue using their own compatible cache versions.
 
 ## Build and test
 

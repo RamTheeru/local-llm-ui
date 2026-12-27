@@ -53,4 +53,25 @@ describe('connection and model configuration', () => {
     expect(config.baseUrl()).toBe(saved);
     http.verify();
   });
+
+  it('allows returning to the same-origin proxy from a saved URL', () => {
+    const config = TestBed.inject(ApiConfigService);
+    config.setBaseUrl('https://saved.example');
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    const settings = fixture.componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('https://saved.example/api/ollama/health').flush({});
+    http.expectOne('https://saved.example/api/ollama/models').flush({ models: [] });
+
+    settings.baseUrl.setValue('');
+    expect(settings.baseUrl.valid).toBe(true);
+    settings.test();
+    http.expectOne('/api/ollama/health').flush({});
+    settings.saveUrl();
+    expect(config.baseUrl()).toBe('');
+    expect(localStorage.getItem('local-llm-api-base-url')).toBeNull();
+    http.expectOne('/api/ollama/health').flush({});
+    http.expectOne('/api/ollama/models').flush({ models: [] });
+    http.verify();
+  });
 });

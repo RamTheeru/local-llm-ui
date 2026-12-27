@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ApiConfigService } from './api-config.service';
+import { environment } from '../../../environments/environment';
 
 describe('ApiConfigService', () => {
   beforeEach(() => localStorage.clear());
@@ -16,5 +17,17 @@ describe('ApiConfigService', () => {
     service.setBaseUrl('https://example.test/');
     expect(service.baseUrl()).toBe('https://example.test');
     expect(service.resolve('/api/ollama/health')).toBe('https://example.test/api/ollama/health');
+  });
+
+  it('preserves a same-origin override when the configured default is absolute', () => {
+    const original = environment.apiBaseUrl;
+    environment.apiBaseUrl = 'https://example.test';
+    try {
+      const service = new ApiConfigService();
+      service.setBaseUrl('');
+      expect(new ApiConfigService().resolve('/api/ollama/health')).toBe('/api/ollama/health');
+    } finally {
+      environment.apiBaseUrl = original;
+    }
   });
 });
