@@ -114,7 +114,6 @@ export class GeneratePageComponent {
       prompt: this.form.controls.prompt.value.trim(),
       model: this.modelStore.selectedModel(),
       stream: this.form.controls.stream.value,
-      responseFormat: 'text',
     };
     if (request.stream) {
       this.subscription = this.api.streamGenerate(request).subscribe({

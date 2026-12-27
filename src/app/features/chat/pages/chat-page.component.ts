@@ -117,7 +117,7 @@ export class ChatPageComponent {
       .filter((item) => item.role === 'user' || item.content)
       .map((item) => ({ role: item.role, content: item.content }));
     const stream = localStorage.getItem('local-llm-stream') !== 'false';
-    const request: ChatRequest = { model: this.modelStore.selectedModel(), messages: history, stream, responseFormat: 'text' };
+    const request: ChatRequest = { model: this.modelStore.selectedModel(), messages: history, stream };
     if (stream) {
       this.subscription = this.api.streamChat(request).subscribe({
         next: (chunk) => this.updateAssistant(chunk.finalText, chunk.thinkingText, chunk.done ? 'completed' : 'generating'),
