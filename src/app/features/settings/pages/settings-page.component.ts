@@ -22,6 +22,7 @@ import { ErrorMessageComponent } from '../../../shared/components/error-message/
           <app-connection-status [connected]="connected()" />
           <label for="base-url">Service base URL</label>
           <input id="base-url" [formControl]="baseUrl" type="url" placeholder="https://service.example.com" />
+          <small>Leave empty to use the current origin and, in development, the API proxy.</small>
           <div class="actions"><button type="button" class="secondary" (click)="test()">Test connection</button><button type="button" class="primary" (click)="saveUrl()" [disabled]="baseUrl.invalid">Save URL</button></div>
           <app-error-message [message]="error()" [retryable]="true" (retry)="test()" />
         </section>
@@ -74,7 +75,7 @@ export class SettingsPageComponent {
   private readonly draftError = signal('');
   readonly connected = computed(() => this.draftConnected() ?? this.connection.connected());
   readonly error = computed(() => this.draftConnected() === null ? this.connection.error() : this.draftError());
-  readonly baseUrl = new FormControl(this.config.baseUrl(), { nonNullable: true, validators: [Validators.required, Validators.pattern(/^https?:\/\/.+/)] });
+  readonly baseUrl = new FormControl(this.config.baseUrl(), { nonNullable: true, validators: [Validators.pattern(/^https?:\/\/.+/)] });
   readonly theme = signal(localStorage.getItem('local-llm-theme') || 'light');
   readonly stream = signal(localStorage.getItem('local-llm-stream') === 'false' ? 'complete' : 'stream');
 
