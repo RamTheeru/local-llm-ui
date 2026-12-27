@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { ApiConfigService } from '../../../core/config/api-config.service';
 import { OllamaApiService } from '../../../core/services/ollama-api.service';
 import { ModelStoreService } from '../../../core/services/model-store.service';
+import { ConnectionService } from '../../../core/services/connection.service';
 import { ConnectionStatusComponent } from '../../../shared/components/connection-status/connection-status.component';
 import { ErrorMessageComponent } from '../../../shared/components/error-message/error-message.component';
 
@@ -65,28 +67,55 @@ export class SettingsPageComponent {
   readonly api = inject(OllamaApiService);
   readonly config = inject(ApiConfigService);
   readonly modelStore = inject(ModelStoreService);
-  readonly connected = signal(false);
-  readonly error = signal('');
+  readonly connection = inject(ConnectionService);
+  private readonly destroyRef = inject(DestroyRef);
+  private testSubscription?: Subscription;
+  private readonly draftConnected = signal<boolean | null>(null);
+  private readonly draftError = signal('');
+  readonly connected = computed(() => this.draftConnected() ?? this.connection.connected());
+  readonly error = computed(() => this.draftConnected() === null ? this.connection.error() : this.draftError());
   readonly baseUrl = new FormControl(this.config.baseUrl(), { nonNullable: true, validators: [Validators.required, Validators.pattern(/^https?:\/\/.+/)] });
   readonly theme = signal(localStorage.getItem('local-llm-theme') || 'light');
   readonly stream = signal(localStorage.getItem('local-llm-stream') === 'false' ? 'complete' : 'stream');
 
   constructor() {
     this.applyTheme(this.theme());
-    this.test();
+    const changes = this.baseUrl.valueChanges.subscribe(() => {
+      this.testSubscription?.unsubscribe();
+      this.draftConnected.set(null);
+      this.draftError.set('');
+    });
+    this.destroyRef.onDestroy(() => { changes.unsubscribe(); this.testSubscription?.unsubscribe(); });
   }
 
   test() {
-    this.error.set('');
-    this.api.health().subscribe({
-      next: () => this.connected.set(true),
-      error: (error: Error) => { this.connected.set(false); this.error.set(error.message); },
+    this.testSubscription?.unsubscribe();
+    if (this.baseUrl.invalid) {
+      this.draftConnected.set(false);
+      this.draftError.set('Enter a valid service base URL.');
+      return;
+    }
+    const url = this.baseUrl.value.trim().replace(/\/$/, '');
+    if (url === this.config.baseUrl()) {
+      this.draftConnected.set(null);
+      this.connection.check();
+      return;
+    }
+    this.draftConnected.set(false);
+    this.draftError.set('');
+    this.testSubscription = this.api.health(url).subscribe({
+      next: () => this.draftConnected.set(true),
+      error: (error: Error) => { this.draftConnected.set(false); this.draftError.set(error.message); },
     });
   }
 
   saveUrl() {
+    if (this.baseUrl.invalid) return;
+    this.testSubscription?.unsubscribe();
+    this.draftConnected.set(null);
+    const previous = this.config.baseUrl();
     this.config.setBaseUrl(this.baseUrl.value);
-    this.test();
+    if (previous === this.config.baseUrl()) this.connection.check();
   }
 
   setTheme(value: string) {

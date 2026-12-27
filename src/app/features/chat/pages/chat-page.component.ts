@@ -125,7 +125,7 @@ export class ChatPageComponent {
         complete: () => this.loading.set(false),
       });
     } else {
-      this.api.chat(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      this.subscription = this.api.chat(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (payload) => {
           const normalized = this.normalizer.normalize(payload);
           this.updateAssistant(normalized.finalText, normalized.thinkingText, 'completed');
@@ -162,6 +162,7 @@ export class ChatPageComponent {
   }
 
   private fail(error: Error & { errorId?: string }) {
+    this.updateAssistant('', '', 'error');
     this.loading.set(false); this.error.set(error.message); this.errorId.set(error.errorId || '');
   }
 }

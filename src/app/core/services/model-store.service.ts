@@ -1,11 +1,14 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { finalize, tap } from 'rxjs';
+import { finalize, Subscription, tap } from 'rxjs';
 import { OllamaApiService } from './ollama-api.service';
 import { ModelInfo } from '../models/api.models';
+import { ApiConfigService } from '../config/api-config.service';
 
 @Injectable({ providedIn: 'root' })
 export class ModelStoreService {
   private readonly api = inject(OllamaApiService);
+  private readonly config = inject(ApiConfigService);
+  private subscription?: Subscription;
   readonly models = signal<ModelInfo[]>([]);
   readonly selectedModel = signal<string>('');
   readonly loading = signal(false);
@@ -15,6 +18,12 @@ export class ModelStoreService {
   );
 
   constructor() {
+    this.config.changes.subscribe(() => {
+      this.subscription?.unsubscribe();
+      this.models.set([]);
+      this.selectedModel.set('');
+      this.refresh();
+    });
     this.refresh();
   }
 
@@ -38,9 +47,10 @@ export class ModelStoreService {
   }
 
   refresh() {
+    this.subscription?.unsubscribe();
     this.loading.set(true);
     this.error.set(null);
-    return this.api.listModels().pipe(
+    this.subscription = this.api.listModels().pipe(
       tap((payload) => {
         const raw = Array.isArray(payload)
           ? payload
@@ -56,6 +66,7 @@ export class ModelStoreService {
     ).subscribe({
       error: (error: Error) => this.error.set(error.message),
     });
+    return this.subscription;
   }
 
   select(name: string) {

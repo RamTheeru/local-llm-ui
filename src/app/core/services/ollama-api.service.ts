@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiConfigService } from '../config/api-config.service';
+import { FriendlyError } from '../interceptors/error.interceptor';
 import { ChatRequest, GenerateRequest, ModelInfo, NormalizedStreamChunk, VisionRequest } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -9,8 +10,8 @@ export class OllamaApiService {
   private readonly http = inject(HttpClient);
   readonly config = inject(ApiConfigService);
 
-  health(): Observable<unknown> {
-    return this.http.get(this.config.resolve(this.config.routes.health));
+  health(baseUrl = this.config.baseUrl()): Observable<unknown> {
+    return this.http.get(`${baseUrl.trim().replace(/\/$/, '')}${this.config.routes.health}`);
   }
 
   listModels(): Observable<{ models: ModelInfo[] } | ModelInfo[] | { [key: string]: unknown }> {
@@ -74,10 +75,7 @@ export class OllamaApiService {
       if (!response.ok) {
         let payload: unknown;
         try { payload = await response.json(); } catch { /* Empty */ }
-        const message = typeof payload === 'object' && payload && 'message' in payload
-          ? String((payload as { message: unknown }).message)
-          : `Request failed (${response.status})`;
-        throw new Error(message);
+        throw this.serviceError(payload, `Request failed (${response.status})`, response.status);
       }
       if (!response.body) throw new Error('The AI service returned an empty response.');
       const reader = response.body.getReader();
@@ -105,25 +103,42 @@ export class OllamaApiService {
   ): void {
     const trimmed = line.trim();
     if (!trimmed || !trimmed.startsWith('{')) return;
+    let payload: Record<string, unknown>;
     try {
-      const payload = JSON.parse(trimmed) as Record<string, unknown>;
-      const message = typeof payload['message'] === 'object' && payload['message']
-        ? payload['message'] as Record<string, unknown>
-        : undefined;
-      const finalText = this.stringField(payload, ['response', 'content', 'text', 'output'])
-        || this.stringField(message || {}, ['content', 'text', 'response']);
-      const thinkingText = this.stringField(payload, ['thinking', 'reasoning', 'analysis'])
-        || this.stringField(message || {}, ['thinking', 'reasoning', 'analysis']);
-      subscriber.next({
-        finalText,
-        thinkingText,
-        done: Boolean(payload['done']),
-        model: typeof payload['model'] === 'string' ? payload['model'] : undefined,
-        metadata: payload,
-      });
+      payload = JSON.parse(trimmed) as Record<string, unknown>;
     } catch {
       subscriber.next({ finalText: trimmed, thinkingText: '', done: false, metadata: {} });
+      return;
     }
+    if (payload['error'] || payload['success'] === false) {
+      throw this.serviceError(payload, 'The AI service reported an error.');
+    }
+    const message = typeof payload['message'] === 'object' && payload['message']
+      ? payload['message'] as Record<string, unknown>
+      : undefined;
+    const finalText = this.stringField(payload, ['response', 'content', 'text', 'output'])
+      || this.stringField(message || {}, ['content', 'text', 'response']);
+    const thinkingText = this.stringField(payload, ['thinking', 'reasoning', 'analysis'])
+      || this.stringField(message || {}, ['thinking', 'reasoning', 'analysis']);
+    subscriber.next({
+      finalText,
+      thinkingText,
+      done: Boolean(payload['done']),
+      model: typeof payload['model'] === 'string' ? payload['model'] : undefined,
+      metadata: payload,
+    });
+  }
+
+  private serviceError(payload: unknown, fallback: string, status?: number): FriendlyError {
+    const data = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+    const nested = data['error'] && typeof data['error'] === 'object'
+      ? data['error'] as Record<string, unknown> : {};
+    const message = this.stringField(data, ['message', 'error']) || this.stringField(nested, ['message']) || fallback;
+    const error = new Error(message) as FriendlyError;
+    error.status = status;
+    error.errorId = this.stringField(data, ['errorId']) || this.stringField(nested, ['errorId']) || undefined;
+    error.code = this.stringField(data, ['code']) || this.stringField(nested, ['code']) || undefined;
+    return error;
   }
 
   private stringField(source: Record<string, unknown>, keys: string[]): string {

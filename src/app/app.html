@@ -2,7 +2,7 @@
   @if (sidebarOpen()) {
     <button class="mobile-backdrop" type="button" aria-label="Close navigation" (click)="sidebarOpen.set(false)"></button>
   }
-  <app-sidebar [open]="sidebarOpen()" [connected]="connected()" (close)="sidebarOpen.set(false)" />
+  <app-sidebar [open]="sidebarOpen()" [connected]="connection.connected()" (close)="sidebarOpen.set(false)" />
   <main class="main-content">
     <header class="mobile-header">
       <button type="button" class="menu-button" aria-label="Open navigation" (click)="sidebarOpen.set(true)">☰</button>

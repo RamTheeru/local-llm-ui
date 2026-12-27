@@ -5,7 +5,7 @@ import { Subscription } from 'rxjs';
 import { OllamaApiService } from '../../../core/services/ollama-api.service';
 import { ResponseNormalizerService } from '../../../core/services/response-normalizer.service';
 import { ModelStoreService } from '../../../core/services/model-store.service';
-import { ModelInfo, VisionRequest } from '../../../core/models/api.models';
+import { VisionRequest } from '../../../core/models/api.models';
 import { ModelSelectorComponent } from '../../../shared/components/model-selector/model-selector.component';
 import { ThinkingPanelComponent, ResponseStatus } from '../../../shared/components/thinking-panel/thinking-panel.component';
 import { ResponseViewerComponent } from '../../../shared/components/response-viewer/response-viewer.component';
@@ -71,6 +71,7 @@ export class VisionPageComponent {
   readonly loading = signal(false);
   readonly status = signal<ResponseStatus>('idle');
   private base64 = '';
+  private reader?: FileReader;
   private subscription?: Subscription;
 
   constructor() { this.destroyRef.onDestroy(() => this.subscription?.unsubscribe()); }
@@ -79,8 +80,6 @@ export class VisionPageComponent {
     const name = this.modelStore.selectedModel();
     if (!name) return false;
     const model = this.modelStore.models().find((item) => this.modelStore.modelName(item) === name);
-    if (!model) return false;
-    if (!model.capabilities) return /vision|llava|qwen.*vl|bakllava|minicpm/i.test(name);
     return this.modelStore.supportsVision(model);
   }
 
@@ -102,10 +101,12 @@ export class VisionPageComponent {
   onFile(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
+    input.value = '';
     if (file) this.setFile(file);
   }
 
   private setFile(file: File) {
+    this.removeImage();
     this.error.set('');
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
       this.error.set('Unsupported image format. Please select a PNG, JPEG, or WebP image.');
@@ -118,7 +119,9 @@ export class VisionPageComponent {
     this.fileName.set(file.name);
     this.fileSize.set(`${(file.size / 1024 / 1024).toFixed(2)} MB`);
     const reader = new FileReader();
+    this.reader = reader;
     reader.onload = () => {
+      if (this.reader !== reader) return;
       const result = String(reader.result || '');
       this.preview.set(result);
       this.base64 = result.includes(',') ? result.split(',')[1] : result;
@@ -127,6 +130,9 @@ export class VisionPageComponent {
   }
 
   removeImage() {
+    const reader = this.reader;
+    this.reader = undefined;
+    if (reader?.readyState === FileReader.LOADING) reader.abort();
     this.preview.set(''); this.fileName.set(''); this.fileSize.set(''); this.base64 = '';
   }
 

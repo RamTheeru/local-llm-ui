@@ -20,9 +20,6 @@ import { marked } from 'marked';
     .markdown { white-space:normal; word-break:break-word; margin:0; line-height:1.7; }
     .compact .markdown { font-size:.82rem; color:var(--muted); padding:.8rem .9rem; }
     .response:not(.compact) .markdown { padding:1.1rem; }
-    .markdown :first-child { margin-top:0; }.markdown :last-child { margin-bottom:0; }
-    .markdown pre { overflow:auto;padding:.8rem;border-radius:8px;background:var(--surface-soft);white-space:pre; }
-    .markdown code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em; }
     .empty { margin:0; padding:1.1rem; color:var(--muted); }
   `],
 })

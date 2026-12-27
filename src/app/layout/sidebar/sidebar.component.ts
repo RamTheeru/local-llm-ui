@@ -33,7 +33,7 @@ import { ConnectionStatusComponent } from '../../shared/components/connection-st
     nav a span, .sidebar-footer a span { width:25px;height:25px;border:1px solid var(--border);border-radius:7px;display:grid;place-items:center;font-size:.72rem;background:var(--surface); }
     nav a.active, .sidebar-footer a.active { color:var(--text); background:var(--surface); box-shadow:var(--shadow-small); }
     .sidebar-footer { margin-top:auto; display:grid; gap:.75rem; }.sidebar-footer app-connection-status { padding:.25rem .75rem; }
-    @media (max-width:760px) { .sidebar { transform:translateX(-100%); transition:transform .2s ease; box-shadow:var(--shadow); } .sidebar.open { transform:translateX(0); } }
+    @media (max-width:760px) { .sidebar { transform:translateX(-100%); visibility:hidden; transition:transform .2s ease; box-shadow:var(--shadow); } .sidebar.open { transform:translateX(0); visibility:visible; } }
   `],
 })
 export class SidebarComponent {

@@ -87,7 +87,7 @@ export class GeneratePageComponent {
 
   readonly form = new FormGroup({
     prompt: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(10000)] }),
-    stream: new FormControl(true, { nonNullable: true }),
+    stream: new FormControl(localStorage.getItem('local-llm-stream') !== 'false', { nonNullable: true }),
   });
 
   constructor() {
@@ -100,6 +100,7 @@ export class GeneratePageComponent {
 
   clear() {
     this.subscription?.unsubscribe();
+    this.loading.set(false);
     this.form.controls.prompt.setValue('');
     this.status.set('idle'); this.response.set(''); this.thinking.set(''); this.error.set('');
   }
@@ -126,7 +127,7 @@ export class GeneratePageComponent {
         complete: () => this.finish(),
       });
     } else {
-      this.api.generate(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      this.subscription = this.api.generate(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (payload) => {
           const normalized = this.normalizer.normalize(payload);
           this.thinking.set(normalized.thinkingText);
