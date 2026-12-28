@@ -22,17 +22,18 @@ import { ErrorMessageComponent } from '../../../shared/components/error-message/
       <div class="vision-grid">
         <section class="panel">
           <div class="panel-heading"><div><span>01</span><h2>Image</h2></div>@if (preview()) { <button type="button" class="text-button" (click)="removeImage()">Remove</button> }</div>
-          <input #fileInput type="file" accept="image/png,image/jpeg,image/webp" hidden (change)="onFile($event)" />
+          <input #fileInput type="file" accept=".png,image/png" hidden (change)="onFile($event)" />
           @if (preview()) {
             <div class="image-preview"><img [src]="preview()" alt="Selected upload preview" /><div><strong>{{ fileName() }}</strong><small>{{ fileSize() }}</small><button type="button" (click)="fileInput.click()">Replace</button></div></div>
           } @else {
             <button class="dropzone" type="button" (click)="fileInput.click()" (dragover)="prevent($event)" (drop)="drop($event)">
-              <span>⇧</span><strong>Drop an image here</strong><small>or click to browse · PNG, JPEG, WebP · 10 MB max</small>
+              <span>⇧</span><strong>Drop an image here</strong><small>or click to browse · PNG · 10 MB max</small>
             </button>
           }
+          <p class="upload-warning">Only .png images are supported.</p>
           <div class="prompt-area"><label for="vision-prompt">Question or instruction</label><textarea id="vision-prompt" [formControl]="prompt" rows="5" maxlength="10000" placeholder="What would you like to know about this image?"></textarea></div>
-          @if (!supportsSelectedVision()) { <app-error-message [message]="visionHint()" [retryable]="false" /> }
-          <button class="primary-button" type="button" (click)="submit()" [disabled]="loading() || !preview() || prompt.invalid || !supportsSelectedVision()">Analyze image</button>
+          @if (!canSubmit()) { <app-error-message message="Select an available model before analyzing an image." [retryable]="false" /> }
+          <button class="primary-button" type="button" (click)="submit()" [disabled]="loading() || !preview() || prompt.invalid || !canSubmit()">Analyze image</button>
         </section>
         <section class="panel response-panel">
           <div class="panel-heading"><div><span>02</span><h2>Analysis</h2></div></div>
@@ -51,6 +52,7 @@ import { ErrorMessageComponent } from '../../../shared/components/error-message/
   styles: [`
     .workspace { max-width:1320px;margin:auto; }.page-header { display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:1rem; }.page-header app-model-selector { min-width:260px; }.page-header p { margin:0;color:var(--accent);font-size:.72rem;font-weight:800;text-transform:uppercase; }.page-header h1 { margin:.15rem 0 0;font-size:1.75rem; }.vision-grid { display:grid;grid-template-columns:minmax(300px,.85fr) minmax(420px,1.15fr);gap:1rem; }.panel { background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-small);min-height:560px;overflow:hidden; }.panel-heading { height:62px;padding:0 1rem;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border); }.panel-heading>div { display:flex;align-items:center;gap:.65rem; }.panel-heading span { color:var(--accent);border:1px solid var(--border);border-radius:7px;padding:.25rem .35rem;font-size:.72rem;font-weight:800; }.panel-heading h2 { font-size:1rem;margin:0; }.text-button { border:0;background:transparent;color:var(--accent);font-weight:700;cursor:pointer; }
     .dropzone { width:calc(100% - 2rem);height:250px;margin:1rem;display:grid;place-content:center;gap:.35rem;text-align:center;border:1.5px dashed var(--border);border-radius:13px;background:var(--surface-soft);color:var(--text);cursor:pointer; }.dropzone span { width:42px;height:42px;border-radius:12px;display:grid;place-items:center;margin:auto;background:var(--surface);border:1px solid var(--border); }.dropzone small { color:var(--muted); }.image-preview { height:250px;margin:1rem;display:grid;grid-template-columns:minmax(0,1fr) 170px;border:1px solid var(--border);border-radius:13px;overflow:hidden;background:var(--surface-soft); }.image-preview img { width:100%;height:250px;object-fit:cover; }.image-preview div { display:flex;flex-direction:column;justify-content:center;padding:1rem; }.image-preview small { color:var(--muted);margin:.3rem 0 1rem; }.image-preview button { height:36px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer; }.prompt-area { padding:0 1rem; }.prompt-area label { display:block;margin-bottom:.45rem;font-size:.78rem;font-weight:700;color:var(--muted); }.prompt-area textarea { width:100%;border:1px solid var(--border);border-radius:11px;resize:vertical;background:var(--surface-soft);color:var(--text);padding:.75rem; }.panel>app-error-message { display:block;margin:.75rem 1rem 0; }.primary-button { width:calc(100% - 2rem);height:46px;margin:1rem;border:0;border-radius:11px;background:var(--text);color:var(--surface);font-weight:800;cursor:pointer; }.primary-button:disabled { opacity:.45;cursor:not-allowed; }
+    .upload-warning { margin:0 1rem .75rem;color:var(--danger);font-size:.78rem;font-weight:700; }
     .response-panel app-error-message,.response-panel app-thinking-panel,.response-panel app-response-viewer { display:block;margin:.75rem 1rem 0; }.empty-state { height:430px;display:grid;place-content:center;text-align:center;color:var(--muted); }.empty-state div { width:48px;height:48px;border-radius:14px;background:var(--surface-soft);display:grid;place-items:center;margin:auto;color:var(--accent); }.empty-state h3 { color:var(--text);margin:.8rem 0 .25rem; }.empty-state p { margin:0; }.answer-label { margin:1rem 1rem 0;color:var(--muted);font-size:.72rem;font-weight:800;text-transform:uppercase; }.response-skeleton { display:grid;gap:.5rem;padding:1.1rem; }.response-skeleton span { height:10px;border-radius:6px;background:var(--border); }.response-skeleton span:nth-child(2){width:85%}.response-skeleton span:nth-child(3){width:60%}
     @media(max-width:900px){.vision-grid{grid-template-columns:1fr}.panel{min-height:480px}} @media(max-width:600px){.page-header{align-items:flex-start;flex-direction:column;gap:.75rem}.page-header app-model-selector{width:100%}.image-preview{grid-template-columns:1fr 140px}}
   `],
@@ -76,18 +78,8 @@ export class VisionPageComponent {
 
   constructor() { this.destroyRef.onDestroy(() => this.subscription?.unsubscribe()); }
 
-  supportsSelectedVision(): boolean {
-    const name = this.modelStore.selectedModel();
-    if (!name) return false;
-    const model = this.modelStore.models().find((item) => this.modelStore.modelName(item) === name);
-    return this.modelStore.supportsVision(model);
-  }
-
-  visionHint(): string {
-    const name = this.modelStore.selectedModel();
-    return name
-      ? 'This model may not support image understanding. Please select a vision-capable model.'
-      : 'Select an available model before analyzing an image.';
+  canSubmit(): boolean {
+    return this.modelStore.availableNames().includes(this.modelStore.selectedModel());
   }
 
   prevent(event: Event) { event.preventDefault(); }
@@ -108,8 +100,8 @@ export class VisionPageComponent {
   private setFile(file: File) {
     this.removeImage();
     this.error.set('');
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      this.error.set('Unsupported image format. Please select a PNG, JPEG, or WebP image.');
+    if (file.type !== 'image/png' || !/\.png$/i.test(file.name)) {
+      this.error.set('Unsupported image format. Please select a .png image.');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -137,7 +129,7 @@ export class VisionPageComponent {
   }
 
   submit() {
-    if (!this.preview() || this.prompt.invalid || !this.supportsSelectedVision() || this.loading()) return;
+    if (!this.preview() || this.prompt.invalid || !this.canSubmit() || this.loading()) return;
     this.subscription?.unsubscribe();
     this.loading.set(true); this.status.set('loading'); this.error.set('');
     this.response.set(''); this.thinking.set('');

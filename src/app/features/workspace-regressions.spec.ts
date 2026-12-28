@@ -13,20 +13,27 @@ describe('workspace request and image state', () => {
   const models = signal([{ name: 'custom-model', details: { family: 'llava' } }]);
   let response: Subject<unknown>;
   let stream: Subject<never>;
+  const vision = vi.fn(() => response);
+  const streamVision = vi.fn(() => stream);
 
   beforeEach(() => {
     localStorage.clear();
+    models.set([{ name: 'custom-model', details: { family: 'llava' } }]);
     response = new Subject<unknown>();
     stream = new Subject<never>();
+    vision.mockClear();
+    streamVision.mockClear();
     TestBed.configureTestingModule({
       providers: [
         { provide: ModelStoreService, useValue: {
           selectedModel, models, availableNames: signal(['custom-model']),
+          loading: signal(false), error: signal(null),
           modelName: (model: { name: string }) => model.name,
           supportsVision: (model: { details?: { family: string } } | undefined) => model?.details?.family === 'llava',
         } },
         { provide: OllamaApiService, useValue: {
           generate: () => response, chat: () => response, streamGenerate: () => stream, streamChat: () => stream,
+          vision, streamVision,
         } },
       ],
     });
@@ -78,7 +85,7 @@ describe('workspace request and image state', () => {
     expect(component.loading()).toBe(false);
   });
 
-  it('uses model capabilities and ignores obsolete file reads', () => {
+  it('ignores obsolete file reads', () => {
     const readers: FakeReader[] = [];
     class FakeReader {
       static LOADING = 1;
@@ -91,7 +98,7 @@ describe('workspace request and image state', () => {
     }
     vi.stubGlobal('FileReader', FakeReader);
     const component = TestBed.createComponent(VisionPageComponent).componentInstance;
-    expect(component.supportsSelectedVision()).toBe(true);
+    expect(component.canSubmit()).toBe(true);
     const file = new File(['image'], 'image.png', { type: 'image/png' });
     const input = { files: [file], value: 'image.png' };
     component.onFile({ target: input } as unknown as Event);
@@ -106,5 +113,19 @@ describe('workspace request and image state', () => {
     readers[1].result = 'data:image/png;base64,second';
     readers[1].onload?.();
     expect(component.preview()).toBe('');
+  });
+
+  it.each([true, false])('sends raw Base64 to vision with streaming set to %s', async (streaming) => {
+    localStorage.setItem('local-llm-stream', String(streaming));
+    models.set([{ name: 'custom-model', details: { family: 'unknown' } }]);
+    const component = TestBed.createComponent(VisionPageComponent).componentInstance;
+    const file = new File(['image'], 'image.png', { type: 'image/png' });
+    component.onFile({ target: { files: [file], value: 'image.png' } } as unknown as Event);
+    await vi.waitFor(() => expect(component.preview()).toBe('data:image/png;base64,aW1hZ2U='));
+    component.prompt.setValue('Describe this image');
+    component.submit();
+    expect(streaming ? streamVision : vision).toHaveBeenCalledWith({
+      prompt: 'Describe this image', imageBase64: 'aW1hZ2U=', model: 'custom-model', stream: streaming,
+    });
   });
 });
